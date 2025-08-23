@@ -9,12 +9,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # exceptions
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import TimeoutException, NoSuchElementException
 
 PROMISED_DOWN= 150
 PROMISED_UP= 10
 USER_NAME=os.environ.get("USER_NAME")
 TWITTER_PASSWORD=os.environ.get("TWITTER_PASSWORD")
+TWITTER_EMAIL=os.environ.get("TWITTER_EMAIL")
 SPEED_TEST_URL="https://www.speedtest.net/"
 TWITTER_URL="https://x.com/i/flow/login"
 class InternetSpeedTwitterBot:
@@ -43,12 +44,25 @@ class InternetSpeedTwitterBot:
             print("cleared the pop up message")
         finally:
             go_button=self.wait.until(ec.presence_of_element_located((By.CLASS_NAME, "start-text")))
+            # go_button=self.driver.find_element(By.CLASS_NAME, value="start-text")
             go_button.click()
             sleep(60)
-            self.up=float((self.wait.until(ec.presence_of_element_located((By.XPATH, '//*[@id="container"]/div[1]/div[3]/div/div/div/div[2]/div[2]/div/div[4]/div/div[3]/div/div/div[2]/div[1]/div[2]/div/div[2]/span')))).text)
-            print(f"up: {self.up}")
-            self.down=float((self.wait.until(ec.presence_of_element_located((By.XPATH, '//*[@id="container"]/div[1]/div[3]/div/div/div/div[2]/div[2]/div/div[4]/div/div[3]/div/div/div[2]/div[1]/div[1]/div/div[2]/span')))).text)
-            print(f"down: {self.down}")
+            try:
+                self.up=float((self.wait.until(ec.presence_of_element_located((By.XPATH, '//*[@id="container"]/div[1]/div[3]/div/div/div/div[2]/div[2]/div/div[4]/div/div[3]/div/div/div[2]/div[1]/div[2]/div/div[2]/span')))).text)
+                self.down=float((self.wait.until(ec.presence_of_element_located((By.XPATH, '//*[@id="container"]/div[1]/div[3]/div/div/div/div[2]/div[2]/div/div[4]/div/div[3]/div/div/div[2]/div[1]/div[1]/div/div[2]/span')))).text)
+            except TimeoutException:
+                self.driver.refresh()
+                go_button = self.wait.until(ec.presence_of_element_located((By.CLASS_NAME, "start-text")))
+                # go_button=self.driver.find_element(By.CLASS_NAME, value="start-text")
+                go_button.click()
+                sleep(60)
+                self.up = float((self.wait.until(ec.presence_of_element_located((By.XPATH,
+                                                                                 '//*[@id="container"]/div[1]/div[3]/div/div/div/div[2]/div[2]/div/div[4]/div/div[3]/div/div/div[2]/div[1]/div[2]/div/div[2]/span')))).text)
+                self.down = float((self.wait.until(ec.presence_of_element_located((By.XPATH,
+                                                                                   '//*[@id="container"]/div[1]/div[3]/div/div/div/div[2]/div[2]/div/div[4]/div/div[3]/div/div/div[2]/div[1]/div[1]/div/div[2]/span')))).text)
+            else:
+                print(f"up: {self.up}")
+                print(f"down: {self.down}")
     def tweet_at_provider(self,tweet):
         self.driver.get(TWITTER_URL)
         sleep(2)
@@ -59,23 +73,39 @@ class InternetSpeedTwitterBot:
             username_entry.send_keys(letter)
         username_entry.send_keys(Keys.ENTER)
         sleep(2)
-        #entering password.
-        password_entry = self.wait.until(ec.presence_of_element_located((By.NAME, "password")))
-        for letter in TWITTER_PASSWORD:
-            sleep(random.uniform(0.05,0.5))
-            password_entry.send_keys(letter)
-        sleep(2)
-        password_entry.send_keys(Keys.ENTER)
-        sleep(5)
-        #typing in the tweet.
-        tweet_entry=self.wait.until(ec.presence_of_element_located((By.XPATH, '//*[@id="react-root"]/div/div/div[2]/main/div/div/div/div/div/div[3]/div/div[2]/div[1]/div/div/div/div[2]/div[1]/div/div/div/div/div/div/div/div/div/div/div/div[1]/div/div/div/div/div/div[2]/div/div/div/div')))
-        for letter in tweet:
-            sleep(random.uniform(0.05,0.1))
-            tweet_entry.send_keys(letter)
-        sleep(2)
-        #posting the tweet.
-        post_button= self.wait.until(ec.element_to_be_clickable((By.XPATH, '//*[@id="react-root"]/div/div/div[2]/main/div/div/div/div/div/div[3]/div/div[2]/div[1]/div/div/div/div[2]/div[2]/div[2]/div/div/div/button/div/span/span')))
-        post_button.click()
+        try:
+            verification_entry=self.driver.find_element(By.NAME, "text")
+        except NoSuchElementException:
+            print("No security verification needed")
+        else:
+            print("security verification needed")
+            print("entering email...")
+            for letter in TWITTER_EMAIL:
+                sleep(random.uniform(0.05,0.5))
+                verification_entry.send_keys(letter)
+            verification_entry.send_keys(Keys.ENTER)
+        finally:
+            #entering password.
+            sleep(2)
+            print("entering password...")
+            password_entry = self.wait.until(ec.presence_of_element_located((By.NAME, "password")))
+            for letter in TWITTER_PASSWORD:
+                sleep(random.uniform(0.05,0.5))
+                password_entry.send_keys(letter)
+            sleep(2)
+            password_entry.send_keys(Keys.ENTER)
+            sleep(5)
+            #typing in the tweet.
+            print("opened twitter and started tweeting")
+            tweet_entry=self.wait.until(ec.presence_of_element_located((By.XPATH, '//*[@id="react-root"]/div/div/div[2]/main/div/div/div/div/div/div[3]/div/div[2]/div[1]/div/div/div/div[2]/div[1]/div/div/div/div/div/div/div/div/div/div/div/div[1]/div/div/div/div/div/div[2]/div/div/div/div')))
+            for letter in tweet:
+                sleep(random.uniform(0.05,0.1))
+                tweet_entry.send_keys(letter)
+            sleep(2)
+            #posting the tweet.
+            print("posting now...")
+            post_button= self.wait.until(ec.element_to_be_clickable((By.XPATH, '//*[@id="react-root"]/div/div/div[2]/main/div/div/div/div/div/div[3]/div/div[2]/div[1]/div/div/div/div[2]/div[2]/div[2]/div/div/div/button/div/span/span')))
+            post_button.click()
 
 bot = InternetSpeedTwitterBot()
 bot.get_internet_speed()
